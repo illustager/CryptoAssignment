@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>素数研究与分析工具</title>
+<link rel="stylesheet" href="/static/css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+</head>
+<body>
+
+<header class="app-header">
+  <h1>素数研究与分析工具</h1>
+</header>
+
+<nav class="tab-bar" id="tabBar">
+  <button class="tab-btn active" data-tab="gen">素数生成</button>
+  <button class="tab-btn" data-tab="test">素性检验</button>
+  <button class="tab-btn" data-tab="factor">大数分解</button>
+  <button class="tab-btn" data-tab="stats">统计可视化</button>
+</nav>
+
+<main class="content">
+
+  <!-- ═══════════ Tab 1: 素数生成 ═══════════ -->
+  <section class="tab-panel active" id="tab-gen">
+    <div class="card">
+      <div class="card-title">生成参数</div>
+      <div class="param-row">
+        <label>二进制位数 <input type="number" id="genBits" value="160" min="8" max="4096" step="8"></label>
+        <label>MR 轮数 <input type="number" id="genRounds" value="40" min="5" max="200" step="5"></label>
+        <label>生成数量 <input type="number" id="genCount" value="1" min="1" max="500"></label>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" id="genBtn" onclick="generatePrimes()">生成素数</button>
+        <button class="btn secondary" onclick="exportCSV()">导出 CSV</button>
+        <button class="btn ghost" onclick="clearGen()">清空</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">生成结果</div>
+      <div class="table-wrap">
+        <table id="genTable">
+          <thead><tr><th>#</th><th>十进制素数</th><th>十进制位数</th><th>二进制位数</th><th>操作</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="status" id="genStatus"></div>
+    </div>
+  </section>
+
+  <!-- ═══════════ Tab 2: 素性检验 ═══════════ -->
+  <section class="tab-panel" id="tab-test">
+    <div class="card">
+      <div class="card-title">输入</div>
+      <textarea id="testInput" placeholder="在此粘贴待检验的十进制大整数…" rows="3"></textarea>
+      <div class="param-row">
+        <label>检验轮数 <input type="number" id="testRounds" value="40" min="5" max="200"></label>
+        <button class="btn primary" id="testBtn" onclick="testPrimality()">开始检验</button>
+        <button class="btn secondary" onclick="importFromGen()">从生成页导入</button>
+        <button class="btn ghost" onclick="clearTest()">清空</button>
+      </div>
+    </div>
+
+    <div class="card" id="testResultCard" style="display:none">
+      <div class="card-title">检验结果</div>
+      <table id="testTable">
+        <thead><tr><th>算法</th><th>判定结果</th><th>耗时 (ms)</th><th>说明</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="verdict" id="testVerdict"></div>
+    </div>
+  </section>
+
+  <!-- ═══════════ Tab 3: 大数分解 ═══════════ -->
+  <section class="tab-panel" id="tab-factor">
+    <div class="card">
+      <div class="card-title">输入</div>
+      <textarea id="factorInput" placeholder="输入待分解的十进制合数…" rows="3"></textarea>
+      <div class="param-row">
+        <label>超时 (秒) <input type="number" id="factorTimeout" value="30" min="1" max="300" step="5"></label>
+        <button class="btn primary" id="factorBtn" onclick="startFactor()">开始分解</button>
+        <button class="btn ghost" onclick="clearFactor()">清空</button>
+      </div>
+    </div>
+
+    <div class="card" id="factorResultCard" style="display:none">
+      <div class="card-title">分解结果</div>
+      <div id="factorResult"></div>
+      <details class="log-detail">
+        <summary>运行日志</summary>
+        <pre id="factorLog"></pre>
+      </details>
+      <div class="status" id="factorStatus"></div>
+    </div>
+  </section>
+
+  <!-- ═══════════ Tab 4: 统计可视化 ═══════════ -->
+  <section class="tab-panel" id="tab-stats">
+    <div class="card">
+      <div class="card-title">统计参数</div>
+      <div class="param-row">
+        <label>二进制位数 <input type="number" id="statsBits" value="32" min="8" max="128" step="4"></label>
+        <label>生成数量 <input type="number" id="statsCount" value="100" min="10" max="500" step="10"></label>
+        <button class="btn primary" id="statsBtn" onclick="runStats()">开始统计</button>
+      </div>
+    </div>
+
+    <div class="card" id="statsResultCard" style="display:none">
+      <div class="card-title">统计摘要</div>
+      <div class="stats-summary" id="statsSummary"></div>
+    </div>
+
+    <div class="chart-grid" id="chartGrid" style="display:none">
+      <div class="card chart-card"><canvas id="chartHist"></canvas></div>
+      <div class="card chart-card"><canvas id="chartGap"></canvas></div>
+      <div class="card chart-card"><canvas id="chartPi"></canvas></div>
+    </div>
+  </section>
+
+</main>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
