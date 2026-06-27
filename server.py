@@ -18,7 +18,7 @@ app = FastAPI(title="素数研究与分析工具")
 # ─── 请求/响应模型 ───────────────────────────────────────────────
 
 class PrimeGenRequest(BaseModel):
-    bits: int = Field(160, ge=8, le=4096)
+    bits: int = Field(512, ge=8, le=4096)
     rounds: int = Field(40, ge=5, le=200)
     count: int = Field(1, ge=1, le=500)
 

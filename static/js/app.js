@@ -80,7 +80,7 @@ async function generatePrimes() {
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td>${i + 1}</td>
-        <td>${groupDigits(p.decimal, 10)}</td>
+        <td class="prime-cell">${groupDigits(p.decimal, 10)}</td>
         <td>${p.decimal_digits}</td>
         <td>${p.bit_length}</td>
         <td><button class="btn secondary sm" onclick="copyPrime(${i})">复制</button></td>
