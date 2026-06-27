@@ -11,6 +11,8 @@ from PyQt6.QtGui import QIcon
 from gui.styles import LIGHT_THEME_QSS
 from gui.prime_gen_tab import PrimeGenTab
 from gui.primality_tab import PrimalityTab
+from gui.rsa_tab import RSATab
+from gui.factor_tab import FactorTab
 
 
 class MainWindow(QMainWindow):
@@ -28,15 +30,16 @@ class MainWindow(QMainWindow):
         self._tabs.setDocumentMode(True)
         self.setCentralWidget(self._tabs)
 
-        # Phase 2: 两个 Tab
         self.prime_gen_tab = PrimeGenTab()
         self.primality_tab = PrimalityTab()
+        self.rsa_tab = RSATab()
+        self.factor_tab = FactorTab()
+
         self._tabs.addTab(self.prime_gen_tab, "🔢 素数生成")
         self._tabs.addTab(self.primality_tab, "🔍 素性检验")
+        self._tabs.addTab(self.rsa_tab, "🔑 RSA 密钥")
+        self._tabs.addTab(self.factor_tab, "🧩 大数分解")
 
-        # Phase 3 占位
-        self._rsa_tab = None
-        self._factor_tab = None
         # Phase 4 占位
         self._stats_tab = None
 
