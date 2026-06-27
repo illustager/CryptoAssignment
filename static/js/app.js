@@ -2,6 +2,22 @@
    素数研究工具 — 前端逻辑
    ═══════════════════════════════════════════ */
 
+// ── Input clamping ─────────────────────
+
+function clampInput(el) {
+  const min = el.hasAttribute('min') ? +el.min : null;
+  const max = el.hasAttribute('max') ? +el.max : null;
+  let v = el.value.trim() === '' ? NaN : +el.value;
+  if (isNaN(v)) return;
+  if (min !== null && v < min) { el.value = min; }
+  if (max !== null && v > max) { el.value = max; }
+}
+
+document.querySelectorAll('input[type="number"]').forEach(el => {
+  el.addEventListener('change', () => clampInput(el));
+  el.addEventListener('blur', () => clampInput(el));
+});
+
 // ── Tab switching ──────────────────────
 
 document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -269,11 +285,12 @@ async function runStats() {
     const data = await post('/api/stats', { bits, count });
 
     // Summary
+    const range = data.max_val - data.min_val;
     document.getElementById('statsSummary').innerHTML = `
       <div class="stat-item"><div class="label">生成数量</div><div class="value">${count}</div></div>
-      <div class="stat-item"><div class="label">平均间距</div><div class="value">${data.avg_gap.toFixed(1)}</div></div>
+      <div class="stat-item"><div class="label">平均间距</div><div class="value">${data.avg_gap.toLocaleString(undefined, {maximumFractionDigits:1})}</div></div>
       <div class="stat-item"><div class="label">最大间距</div><div class="value">${data.max_gap.toLocaleString()}</div></div>
-      <div class="stat-item"><div class="label">范围</div><div class="value">${(data.max_val - data.min_val).toLocaleString()}</div></div>
+      <div class="stat-item"><div class="label">数值范围</div><div class="value">${range.toLocaleString()}</div></div>
       <div class="stat-item"><div class="label">耗时</div><div class="value">${data.elapsed_ms.toFixed(0)} ms</div></div>
     `;
     document.getElementById('statsResultCard').style.display = '';
@@ -301,7 +318,7 @@ async function runStats() {
       options: {
         responsive: true,
         plugins: { title: { display: true, text: '素数分布直方图', font: { weight: 'bold' } } },
-        scales: { x: { ticks: { callback: v => v.toExponential(0) } } }
+        scales: { x: { ticks: { maxTicksLimit: 10, autoSkip: true } } }
       }
     }));
 
@@ -329,7 +346,7 @@ async function runStats() {
     const sampleX = [], samplePi = [], theory = [];
     for (let i = 0; i < sorted.length; i += step) {
       const x = sorted[i];
-      sampleX.push(x);
+      sampleX.push(x.toExponential(2));
       samplePi.push(i + 1);
       theory.push(x > 1 ? x / Math.log(x) : 0);
     }
@@ -338,16 +355,17 @@ async function runStats() {
       data: {
         labels: sampleX,
         datasets: [
-          { label: 'π(x) 实际', data: samplePi, borderColor: '#6366f1', tension: .3, pointRadius: 0 },
-          { label: 'x/ln(x) 预测', data: theory, borderColor: '#f59e0b', borderDash: [5, 3], tension: .3, pointRadius: 0 },
+          { label: 'π(x) 实际', data: samplePi, borderColor: '#6366f1', tension: .3, pointRadius: 0, yAxisID: 'y' },
+          { label: 'x/ln(x) 预测', data: theory, borderColor: '#f59e0b', borderDash: [5, 3], tension: .3, pointRadius: 0, yAxisID: 'y1' },
         ]
       },
       options: {
         responsive: true,
         plugins: { title: { display: true, text: '素数定理对比', font: { weight: 'bold' } } },
         scales: {
-          x: { ticks: { callback: v => v.toExponential(0) } },
-          y: { title: { display: true, text: '素数个数' } }
+          x: { ticks: { maxTicksLimit: 8, autoSkip: true } },
+          y: { type: 'linear', position: 'left', title: { display: true, text: 'π(x) 实际' }, beginAtZero: true },
+          y1: { type: 'linear', position: 'right', title: { display: true, text: 'x/ln(x) 预测' }, grid: { drawOnChartArea: false } }
         }
       }
     }));
@@ -360,15 +378,14 @@ async function runStats() {
   }
 }
 
-function makeHistogram(sorted, bins = 25) {
+function makeHistogram(sorted, bins = 20) {
   const min = sorted[0], max = sorted[sorted.length - 1];
   const width = (max - min) / bins || 1;
   const labels = [], counts = [];
   for (let i = 0; i < bins; i++) {
     const lo = min + i * width;
     const hi = lo + width;
-    const mid = (lo + hi) / 2;
-    labels.push(mid);
+    labels.push(lo.toExponential(2));
     counts.push(sorted.filter(v => v >= lo && (i < bins - 1 ? v < hi : v <= hi)).length);
   }
   return { labels, counts };

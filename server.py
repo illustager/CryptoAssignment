@@ -42,6 +42,7 @@ class PrimalityTestResponse(BaseModel):
     fermat: dict
     solovay_strassen: dict
     verdict: str
+    notes: str = ""
 
 
 class FactorRequest(BaseModel):
@@ -115,6 +116,7 @@ def api_test_primality(req: PrimalityTestRequest):
         fermat={"is_prime": result.fermat[0], "elapsed_ms": result.fermat[1]},
         solovay_strassen={"is_prime": result.solovay_strassen[0], "elapsed_ms": result.solovay_strassen[1]},
         verdict=result.verdict,
+        notes=result.notes,
     )
 
 
@@ -145,7 +147,6 @@ def api_factor(req: FactorRequest):
 
 @app.post("/api/stats", response_model=StatsResponse)
 def api_stats(req: StatsRequest):
-    import math
     start = time.perf_counter()
     primes = generate_prime_batch(req.bits, req.count, rounds=20)
     elapsed = (time.perf_counter() - start) * 1000

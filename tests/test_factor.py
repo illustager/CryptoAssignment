@@ -15,7 +15,6 @@ class TestFactorize:
 
     def test_factorize_with_small_factors(self):
         """分解含小因子的合数：2 * 2 * 3 * 5 * 9973。"""
-        import math
         n = 2 * 2 * 3 * 5 * 9973  # = 598380
         result = factorize(n, timeout_s=10)
         assert result.complete

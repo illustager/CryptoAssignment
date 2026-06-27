@@ -3,7 +3,6 @@
 """
 
 import random
-import time
 from typing import List
 
 from core.utils import trial_division_small, is_small_prime

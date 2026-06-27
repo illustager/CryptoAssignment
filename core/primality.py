@@ -4,7 +4,7 @@
 
 import random
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Tuple
 
 from core.utils import jacobi_symbol, trial_division_small

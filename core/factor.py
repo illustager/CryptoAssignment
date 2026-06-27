@@ -51,11 +51,6 @@ def trial_division_factor(n: int, limit: int = 1000000) -> Tuple[List[int], int]
     return factors, remaining
 
 
-def _gcd(a: int, b: int) -> int:
-    """欧几里得算法。"""
-    return math.gcd(a, b)
-
-
 def pollard_rho(n: int, timeout_s: float = 30.0) -> Tuple[List[int], int, str]:
     """
     Pollard's Rho 算法寻找 n 的一个非平凡因子。
@@ -82,7 +77,7 @@ def pollard_rho(n: int, timeout_s: float = 30.0) -> Tuple[List[int], int, str]:
         while d == 1:
             x = f(x)
             y = f(f(y))
-            d = _gcd(abs(x - y), n)
+            d = math.gcd(abs(x - y), n)
 
             if time.perf_counter() - start > timeout_s:
                 return [], n, "Pollard's Rho 超时"
@@ -125,7 +120,7 @@ def pollard_p_minus_1(n: int, B: int = 50000, timeout_s: float = 30.0) -> Tuple[
             a = pow(a, p, n)
             exponent *= p
 
-        g = _gcd(a - 1, n)
+        g = math.gcd(a - 1, n)
         if 1 < g < n:
             factors = [g]
             remaining = n // g
