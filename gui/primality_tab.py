@@ -29,7 +29,7 @@ class PrimalityTab(QWidget):
         title.setProperty("heading", True)
         layout.addWidget(title)
 
-        subtitle = QLabel("使用 Miller-Rabin、Fermat、Solovay-Strassen 三种算法对输入大整数进行综合检验并对比。")
+        subtitle = QLabel("使用多种算法综合检验并对比结果。")
         subtitle.setProperty("subtitle", True)
         layout.addWidget(subtitle)
 
@@ -94,6 +94,7 @@ class PrimalityTab(QWidget):
             2, QHeaderView.ResizeMode.ResizeToContents
         )
         self._table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
         self._table.setAlternatingRowColors(True)
         self._table.setStyleSheet(
             "QTableWidget { alternate-background-color: #f8f9fa; }"

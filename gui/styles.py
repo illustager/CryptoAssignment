@@ -26,9 +26,43 @@ QLineEdit:focus, QSpinBox:focus, QTextEdit:focus, QPlainTextEdit:focus {
     padding: 7px 11px;
 }
 
-/* SpinBox 特殊调整 */
+/* SpinBox — 现代化紧凑箭头 */
 QSpinBox {
-    padding-right: 24px;
+    padding-right: 20px;
+    min-height: 32px;
+}
+QSpinBox::up-button {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 18px;
+    border: none;
+    border-left: 1px solid #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
+    border-top-right-radius: 6px;
+    background: #f8f9fa;
+}
+QSpinBox::up-button:hover {
+    background: #e2e8f0;
+}
+QSpinBox::up-arrow {
+    width: 8px;
+    height: 8px;
+}
+QSpinBox::down-button {
+    subcontrol-origin: border;
+    subcontrol-position: bottom right;
+    width: 18px;
+    border: none;
+    border-left: 1px solid #e2e8f0;
+    border-bottom-right-radius: 6px;
+    background: #f8f9fa;
+}
+QSpinBox::down-button:hover {
+    background: #e2e8f0;
+}
+QSpinBox::down-arrow {
+    width: 8px;
+    height: 8px;
 }
 
 /* 按钮 — 主要 */

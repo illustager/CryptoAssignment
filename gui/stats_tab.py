@@ -34,7 +34,7 @@ class StatsTab(QWidget):
         title.setProperty("heading", True)
         layout.addWidget(title)
 
-        subtitle = QLabel("批量生成素数并分析其分布规律，包括密度、间距以及与素数定理 π(x) ≈ x/ln(x) 的对比。")
+        subtitle = QLabel("批量生成素数并分析分布规律。")
         subtitle.setProperty("subtitle", True)
         layout.addWidget(subtitle)
 

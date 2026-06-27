@@ -30,7 +30,7 @@ class FactorTab(QWidget):
         title.setProperty("heading", True)
         layout.addWidget(title)
 
-        subtitle = QLabel("使用试除法、Pollard's Rho、Pollard's p-1 算法尝试分解合数。注意：大合数（≥160 位）通常无法在合理时间内完全分解。")
+        subtitle = QLabel("使用多种算法尝试分解合数。")
         subtitle.setProperty("subtitle", True)
         layout.addWidget(subtitle)
 
