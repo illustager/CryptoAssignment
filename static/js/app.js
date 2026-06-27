@@ -213,9 +213,10 @@ async function startFactor() {
 
   const n = document.getElementById('factorInput').value.trim();
   const timeout_s = +document.getElementById('factorTimeout').value;
+  const method = document.getElementById('factorMethod').value;
 
   try {
-    const data = await post('/api/factor', { n, timeout_s });
+    const data = await post('/api/factor', { n, timeout_s, method });
 
     let html = '';
     if (data.factors.length) {

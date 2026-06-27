@@ -47,6 +47,7 @@ class PrimalityTestResponse(BaseModel):
 class FactorRequest(BaseModel):
     n: str
     timeout_s: float = Field(30.0, ge=1, le=300)
+    method: str = "auto"
 
 
 class FactorResponse(BaseModel):
@@ -124,7 +125,7 @@ def api_factor(req: FactorRequest):
     except ValueError:
         raise HTTPException(400, "输入不是有效的十进制整数")
 
-    result = factorize(n, req.timeout_s)
+    result = factorize(n, req.timeout_s, method=req.method)
 
     factor_list = []
     for f in result.factors:

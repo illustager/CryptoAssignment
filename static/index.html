@@ -80,6 +80,12 @@
       <textarea id="factorInput" placeholder="输入待分解的十进制合数…" rows="3"></textarea>
       <div class="param-row">
         <label>超时 (秒) <input type="number" id="factorTimeout" value="30" min="1" max="300" step="5"></label>
+        <label>算法 <select id="factorMethod">
+          <option value="auto">自动组合</option>
+          <option value="trial">仅试除</option>
+          <option value="rho">仅 Pollard's Rho</option>
+          <option value="p-1">仅 Pollard's p-1</option>
+        </select></label>
         <button class="btn primary" id="factorBtn" onclick="startFactor()">开始分解</button>
         <button class="btn ghost" onclick="clearFactor()">清空</button>
       </div>

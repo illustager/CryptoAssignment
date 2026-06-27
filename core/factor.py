@@ -31,7 +31,7 @@ def _is_probable_prime(n: int) -> bool:
     return is_p
 
 
-def _trial_division_factor(n: int, limit: int = 1000000) -> Tuple[List[int], int]:
+def trial_division_factor(n: int, limit: int = 1000000) -> Tuple[List[int], int]:
     """
     用前 10000 个素数试除，找到所有小因子。
     返回 (因子列表, 剩余未分解部分)。
@@ -137,11 +137,18 @@ def pollard_p_minus_1(n: int, B: int = 50000, timeout_s: float = 30.0) -> Tuple[
     return [], n, f"p-1 未找到因子（B={B}）"
 
 
-def factorize(n: int, timeout_s: float = 30.0) -> FactorizationResult:
+def factorize(n: int, timeout_s: float = 30.0, method: str = "auto") -> FactorizationResult:
     """
-    综合分解算法：试除 → Pollard's Rho → Pollard's p-1。
+    分解算法调度。
+    method: "auto" | "trial" | "rho" | "p-1"
     """
-    result = FactorizationResult(n=n, method="试除 + Pollard's Rho + p-1")
+    method_labels = {
+        "auto": "自动组合",
+        "trial": "试除法",
+        "rho": "Pollard's Rho",
+        "p-1": "Pollard's p-1",
+    }
+    result = FactorizationResult(n=n, method=method_labels.get(method, method))
     start = time.perf_counter()
 
     def elapsed() -> float:
@@ -150,10 +157,78 @@ def factorize(n: int, timeout_s: float = 30.0) -> FactorizationResult:
     def check_timeout() -> bool:
         return elapsed() > timeout_s
 
+    # ── 验证函数 ──
+    def finalize():
+        result.elapsed_ms = elapsed() * 1000
+        from math import prod
+        if result.factors and prod(result.factors) == n:
+            result.complete = True
+
+    # ── 仅试除 ──
+    if method == "trial":
+        factors, remaining = trial_division_factor(n)
+        result.factors = factors
+        if remaining > 1:
+            if _is_probable_prime(remaining):
+                result.factors.append(remaining)
+                result.log.append(f"余数 {remaining} 为素数")
+            else:
+                result.log.append(f"剩余 {remaining} 无法试除分解")
+        result.log.append(f"试除法完成，找到 {len(result.factors)} 个因子")
+        finalize()
+        return result
+
+    # ── 仅 Pollard's Rho ──
+    if method == "rho":
+        remaining = n
+        while remaining > 1 and not check_timeout():
+            if _is_probable_prime(remaining):
+                result.factors.append(remaining)
+                result.log.append(f"余数 {remaining} 为素数")
+                remaining = 1
+                break
+            rho_factors, remaining, log_msg = pollard_rho(remaining, timeout_s - elapsed())
+            result.log.append(log_msg)
+            if rho_factors:
+                result.factors.extend(rho_factors)
+            else:
+                break
+        if remaining > 1:
+            if _is_probable_prime(remaining):
+                result.factors.append(remaining)
+            else:
+                result.log.append(f"剩余 {remaining} Rho 未分解")
+        finalize()
+        return result
+
+    # ── 仅 Pollard's p-1 ──
+    if method == "p-1":
+        remaining = n
+        while remaining > 1 and not check_timeout():
+            if _is_probable_prime(remaining):
+                result.factors.append(remaining)
+                result.log.append(f"余数 {remaining} 为素数")
+                remaining = 1
+                break
+            p1_factors, remaining, log_msg = pollard_p_minus_1(remaining, timeout_s=timeout_s - elapsed())
+            result.log.append(log_msg)
+            if p1_factors:
+                result.factors.extend(p1_factors)
+            else:
+                break
+        if remaining > 1:
+            if _is_probable_prime(remaining):
+                result.factors.append(remaining)
+            else:
+                result.log.append(f"剩余 {remaining} p-1 未分解")
+        finalize()
+        return result
+
+    # ── 自动组合 (method == "auto") ──
     remaining = n
 
     # Step 1: 试除法找小因子
-    small_factors, remaining = _trial_division_factor(remaining)
+    small_factors, remaining = trial_division_factor(remaining)
     result.factors.extend(small_factors)
     if small_factors:
         result.log.append(f"试除找到 {len(small_factors)} 个小因子: {small_factors}")
@@ -172,7 +247,7 @@ def factorize(n: int, timeout_s: float = 30.0) -> FactorizationResult:
             result.factors.append(remaining)
             result.log.append(f"余数 {remaining} 为素数，分解完成")
             result.complete = True
-            remaining = 1  # 标记已处理，防止重复添加
+            remaining = 1
             break
 
         rho_factors, remaining, log_msg = pollard_rho(remaining, timeout_s - elapsed())
@@ -180,7 +255,7 @@ def factorize(n: int, timeout_s: float = 30.0) -> FactorizationResult:
         if rho_factors:
             result.factors.extend(rho_factors)
         else:
-            break  # Rho 未找到因子
+            break
 
     # Step 3: 剩余部分尝试 Pollard's p-1
     if remaining > 1 and not check_timeout() and not _is_probable_prime(remaining):
@@ -189,11 +264,9 @@ def factorize(n: int, timeout_s: float = 30.0) -> FactorizationResult:
         if p1_factors:
             result.factors.extend(p1_factors)
         else:
-            # 无法分解
             if remaining > 1:
                 result.log.append(f"剩余 {remaining} 无法在时间限制内分解")
 
-    # 剩余可能是素数或未分解
     if remaining > 1:
         if _is_probable_prime(remaining):
             result.factors.append(remaining)
@@ -202,10 +275,5 @@ def factorize(n: int, timeout_s: float = 30.0) -> FactorizationResult:
         else:
             result.log.append(f"余数 {remaining} 为合数但未能分解")
 
-    result.elapsed_ms = elapsed() * 1000
-    # 验证
-    from math import prod
-    if result.factors and prod(result.factors) == n:
-        result.complete = True
-
+    finalize()
     return result
