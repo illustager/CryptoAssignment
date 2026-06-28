@@ -10,12 +10,3 @@ build/
 .vscode/
 *.swp
 *.swo
-
-# LaTeX
-*.aux
-*.log
-*.out
-*.toc
-*.fdb_latexmk
-*.synctex.gz
-_minted*/
