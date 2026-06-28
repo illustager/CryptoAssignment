@@ -1,0 +1,635 @@
+% ============================================================
+%  密码学课程实验报告 — 素数研究与分析工具
+%  使用 xelatex 编译
+% ============================================================
+\documentclass[12pt,a4paper]{ctexart}
+
+% ---------- 包 ----------
+\usepackage[top=2.5cm, bottom=2.5cm, left=2.8cm, right=2.8cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{amsthm}
+\usepackage{float}
+\usepackage{fontspec}
+\usepackage{listings}
+\usepackage{minted}
+
+% ---------- 等宽字体 ----------
+\IfFontExistsTF{Consolas}{
+    \setmonofont{Consolas}
+}{
+    \setmonofont{DejaVu Sans Mono}
+}
+
+% ---------- 代码样式 ----------
+\setminted{
+    fontsize=\footnotesize,
+    breaklines=true,
+    numbers=left,
+    frame=single,
+    framesep=8pt,
+    baselinestretch=1.0,
+    python3=true,
+}
+
+% ---------- 页眉页脚 ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small 密码学课程实验报告}
+\fancyhead[R]{\small 素数研究与分析工具}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\begin{document}
+
+% ============================================================
+%  封面
+% ============================================================
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+
+    {\LARGE\heiti 武汉大学国家网络安全学院\par}
+
+    \vspace{2.5cm}
+
+    {\huge\heiti\bfseries 密码学课程实验报告\par}
+
+    \vspace{1.5cm}
+
+    {\Large\heiti\bfseries 素数研究与分析工具\par}
+
+    \vspace{3cm}
+
+    {\large\songti
+    \begin{tabular}{rl}
+        \makebox[5em]{姓\hfill 名：} & 杨东霖 \\[8pt]
+        \makebox[5em]{学\hfill 号：} & 2023302121438 \\[8pt]
+        \makebox[5em]{日\hfill 期：} & 2026 年 6 月
+    \end{tabular}
+    \par}
+
+    \vfill
+\end{titlepage}
+
+% ============================================================
+%  目录
+% ============================================================
+\tableofcontents
+\newpage
+
+% ============================================================
+%  第 1 章  实验介绍
+% ============================================================
+\section{实验介绍}
+
+\subsection{实验名称}
+
+素数研究与分析工具。
+
+\subsection{实验目的}
+
+\begin{enumerate}[label=\arabic*)]
+    \item 学习 Miller-Rabin、Fermat、Solovay-Strassen 等素性检验算法的数学原理与实现方法；
+    \item 掌握大素数的随机生成策略，理解试除预筛与概率检验相结合的效率优化思路；
+    \item 实现 Pollard's Rho、Pollard's p-1 等经典大数分解算法，理解其适用场景与局限性；
+    \item 通过统计可视化方法直观理解素数定理及素数分布规律；
+    \item 实践前后端分离的 Web 应用架构，将密码学算法库与应用层解耦。
+\end{enumerate}
+
+\subsection{实验环境}
+
+\begin{table}[h]
+    \centering
+    \caption{实验环境配置}
+    \label{tab:env}
+    \begin{tabular}{ll}
+        \toprule
+        项目 & 配置 \\
+        \midrule
+        操作系统 & Windows 11 64 位 \\
+        开发语言 & Python 3.12.13 \\
+        Web 框架 & FastAPI 0.100+ \\
+        ASGI 服务器 & uvicorn 0.23+ \\
+        前端 & HTML5 / CSS3 / JavaScript \\
+        图表库 & Chart.js 4 \\
+        数学参考库 & SymPy 1.14.0 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{测试方法}
+
+本程序以 Web 服务形式运行。在项目根目录下执行 \lstinline|python server.py| 即可通过 uvicorn 在 \lstinline|http://127.0.0.1:8000| 启动服务，使用浏览器访问该地址进入程序主界面。服务以 reload 模式运行，修改 Python 源码后可自动重启，便于开发调试。
+
+除 Web 界面外，项目提供了 25 个单元测试用例用于验证核心算法模块的正确性。执行 \lstinline|python -m pytest tests/ -v| 可运行全部测试用例，覆盖素数生成、三种素性检验算法、RSA 密钥生成以及大数分解四个模块。测试用例的设计涵盖以下方面：已知小素数与小合数的判定正确性验证，通过 Miller-Rabin 确认生成素数的位数与素性，RSA 密钥加解密往返一致性验证，已知合数（如 $10403 = 101 \times 103$）的分解正确性验证，以及 Carmichael 数等边界情况的处理。
+
+功能测试方面，在浏览器中依次验证四个功能页面的正确性：(1) 设置 512 位、40 轮 Miller-Rabin 检验，生成大素数并确认其十进制位数与素性；(2) 将生成的素数送入素性检验页面，以三种算法交叉验证，观察判定结果的一致性及各自耗时差异；(3) 以已知合数作为输入，分别使用自动组合、仅试除、仅 Pollard's Rho、仅 Pollard's p-1 四种模式进行分解，核对各模式输出的因子列表；(4) 批量生成 32 位素数进行统计可视化，观察直方图、间距散点图以及素数定理对比曲线是否与理论预期相符。
+
+% ============================================================
+%  第 2 章  算法原理
+% ============================================================
+\section{算法原理}
+
+\subsection{大素数生成}
+
+在现代密码学中，大素数的生成是 RSA 密钥生成等众多应用的基础环节。本程序采用随机候选生成、试除预筛与 Miller-Rabin 概率检验相结合的三阶段策略。
+
+首先，调用 Python 标准库中的 \lstinline|random.getrandbits(k)| 产生一个 $k$ 位随机整数。将所得整数的最高位置 $1$ 以确保其二进制长度恰好为 $k$ 位，最低位置 $1$ 以确保其为奇数——偶数作为显而易见的合数，无需进入后续检验。然后，使用预先计算的前 10000 个素数（最大约 104729）对候选数逐一进行试除。预生成素数表的时间复杂度为 $O(n \log \log n)$（Eratosthenes 筛法），此后每次试除仅需检查不超过 $\sqrt{\text{候选数}}$ 的素数，能够在进入计算量较大的 Miller-Rabin 检验之前淘汰大多数合数，显著提升整体效率。最后，将通过试除预筛的候选数送入 Miller-Rabin 概率检验。本程序默认执行 $k = 40$ 轮检验，单轮误判（将合数错判为素数）的概率不超过 $1/4$，因此 40 轮独立检验的累积误判率不超过 $4^{-40} \approx 8.3 \times 10^{-25}$，在实际应用中可视为确定性的。若候选数未能通过检验，则取 $\text{candidate} + 2$（下一个奇数）重复上述流程；若当前候选数超出指定位数范围，则重新生成随机奇数。
+
+\subsection{Miller-Rabin 素性检验}
+
+Miller-Rabin 检验由 Miller 于 1976 年提出，Rabin 于 1980 年对其进行了概率化改进，是目前应用最为广泛的概率素性检验算法。其数学基础是费马小定理的推广，核心思想是利用模 $n$ 意义下 $1$ 的非平凡平方根的存在性来判定合数。
+
+设 $n$ 为待检验的奇素数，将 $n-1$ 写为 $d \cdot 2^s$ 的形式，其中 $d$ 为奇数。由费马小定理，对任意满足 $\gcd(a, n) = 1$ 的整数 $a$，有 $a^{n-1} \equiv 1 \pmod{n}$。考察序列
+$$a^d,\ a^{2d},\ a^{4d},\ \dots,\ a^{2^s \cdot d} = a^{n-1}$$
+其中每一项均为前一项的平方。若 $n$ 确为素数，则该序列要么从首项起即为 $1$，要么在某处首次出现 $-1 \equiv n-1 \pmod{n}$，并且此后各项均为 $1$。这一性质源于以下事实：在模素数意义下，方程 $x^2 \equiv 1 \pmod{n}$ 仅有 $x \equiv \pm 1$ 两个解，因此若序列中某一项为 $1$ 而前一项不是 $\pm 1$，则前一项必然是 $1$ 的非平凡平方根，从而证明 $n$ 为合数。
+
+算法具体步骤如下：首先处理平凡情况——若 $n < 2$ 或 $n$ 为大于 $2$ 的偶数，直接返回合数判定；若 $n$ 为小于 $10$ 的整数，直接查表返回。其次，用前 10000 个小素数对 $n$ 进行试除，若 $n$ 本身在素数表中则判定为素数，否则若可被整除则判定为合数。然后，将 $n-1$ 分解为 $d \cdot 2^s$（$d$ 为奇数），随机选取基 $a \in [2, n-2]$，计算 $x = a^d \bmod n$。若 $x = 1$ 或 $x = n-1$，则本轮检验通过；否则对 $x$ 连续执行 $s-1$ 次平方运算，若其中某次得到 $n-1$ 则通过，若始终未得到 $n-1$ 则判定 $n$ 为合数。重复上述随机基选取与检验过程 $k$ 轮，若全部通过，则判定 $n$ 为极可能素数。
+
+上述过程中，模幂运算 $a^d \bmod n$ 由 Python 内建的 \lstinline|pow(base, exp, mod)| 三参数形式完成，该函数内部采用平方-乘快速幂算法，时间复杂度为 $O(\log d)$。关于误差界，可以证明：对于奇合数 $n$，在区间 $[2, n-2]$ 中最多有 $(n-1)/4$ 个基 $a$ 能够使其通过单轮检验，故单轮误判概率不超过 $1/4$，$k$ 轮独立检验的累积误判概率不超过 $4^{-k}$。
+
+\subsection{Fermat 检验与 Solovay-Strassen 检验}
+
+Fermat 检验是对费马小定理的直接应用：若 $n$ 为素数且 $\gcd(a, n) = 1$，则必有 $a^{n-1} \equiv 1 \pmod{n}$。其实现极为简洁——对每个随机基仅需一次模幂运算。然而，该算法存在一个著名的理论缺陷：存在一类称为 Carmichael 数的合数（如 $561 = 3 \times 11 \times 17$、$1105 = 5 \times 13 \times 17$），它们对几乎所有与之互素的基 $a$ 均满足上述同余式，从而导致 Fermat 检验将其误判为素数。在本程序中，前置的试除预筛有效弥补了这一缺陷——以 $561$ 为例，程序在试除阶段即可发现其被小素数 $3$ 整除，从而直接判定为合数，不会进入后续的 Fermat 检验环节。
+
+Solovay-Strassen 检验由 Solovay 和 Strassen 于 1977 年提出，其理论基础为欧拉准则：若 $n$ 为奇素数，则对任意整数 $a$，有
+$$a^{(n-1)/2} \equiv \left(\frac{a}{n}\right) \pmod{n}$$
+其中 $\left(\frac{a}{n}\right)$ 为 Jacobi 符号，是 Legendre 符号向奇合数模的推广。本程序实现了基于二次互反律的 Jacobi 符号迭代计算：在循环中反复提取 $a$ 中的因子 $2$（根据 $n \bmod 8$ 的值确定符号是否翻转）、当 $a$ 与 $n$ 均为 $3 \bmod 4$ 时翻转符号并交换两者，最后对 $a$ 取模 $n$。整个计算过程仅涉及整数运算，复杂度为 $O(\log n)$，无需对大整数进行因子分解。Solovay-Strassen 检验与 Miller-Rabin 检验虽同为概率算法，但两者的数学基础不同，在本程序中作为交叉验证手段，用以增强综合判定的可靠性。
+
+\subsection{大数分解}
+
+大整数分解问题是数论与密码学中的核心难题之一。给定一个合数 $n$，求解其素数因子分解。本程序实现了三种经典的分解算法，并在统一的调度接口下支持单独调用与组合使用。
+
+\subsubsection{试除法}
+
+试除法是最为朴素的分解策略：利用预生成的素数表，从小到大依次测试每个素数是否能整除当前剩余部分，若能整除则记录该因子并将剩余部分除以该素数，直至剩余部分为 $1$ 或遍历完素数表中不超过 $\sqrt{\text{剩余部分}}$ 的全部素数。本程序使用的素数表包含前 10000 个素数（最大约 104729），在此范围内的因子可在毫秒级时间内被完全找出。然而，当待分解数的最小素因子超过 $10^6$ 量级时，试除法的效率急剧下降，难以在合理时间内给出结果。
+
+\subsubsection{Pollard's Rho 算法}
+
+Pollard's Rho 算法由 J.~M.~Pollard 于 1975 年提出，是一种基于生日悖论思想的概率分解算法。其核心思路如下：在模 $n$ 的剩余类环上定义迭代函数 $f(x) = (x^2 + c) \bmod n$，从随机初始值出发生成的伪随机序列在期望 $O(\sqrt{p})$ 步后必然出现碰撞，其中 $p$ 为 $n$ 的最小素因子。当两个序列值 $x$ 与 $y$ 在模 $p$ 意义下同余而模 $n$ 意义下不同余时，$\gcd(|x-y|, n)$ 将给出 $n$ 的一个非平凡因子。
+
+本程序使用 Floyd 判圈算法检测循环：令 $x$ 每次迭代一步（$x \leftarrow f(x)$），$y$ 每次迭代两步（$y \leftarrow f(f(y))$），两者在环上必然相遇，且无需额外存储空间，空间复杂度为 $O(1)$。算法的期望时间复杂度约为 $O(n^{1/4})$。为降低单次随机参数选择失败的概率，程序最多尝试 $5$ 组不同的随机参数（不同的 $c$ 值与初始值）。同时，在内层循环中每隔一次迭代检查是否超出预设的超时限制，防止对难以分解的大合数无限运行。
+
+\subsubsection{Pollard's p-1 算法}
+
+Pollard's p-1 算法由 J.~M.~Pollard 于 1974 年提出，其有效性依赖于待分解合数 $n$ 的某个素因子 $p$ 满足 $p-1$ 为 $B$-smooth（即 $p-1$ 的所有素因子均不超过界 $B$）。算法的基本思想是：令 $a = 2$，依次对不超过 $B$ 的每个素数 $q$ 计算 $a \leftarrow a^{q^e} \bmod n$，其中 $q^e$ 为不超过 $B$ 的 $q$ 的最高幂次。由费马小定理，$a \equiv 1 \pmod{p}$ 成立，因此 $\gcd(a-1, n)$ 很可能给出 $p$。本程序将小素数表同时用作 $B$ 的递增序列，在迭代中逐步扩大光滑界，期望在 $p-1$ 具有较好光滑性时快速收敛。
+
+\subsection{素数定理与统计方法}
+
+素数定理是解析数论中的核心结论之一，由 Hadamard 与 de la Vall\'{e}e-Poussin 于 1896 年各自独立证明。该定理指出：设 $\pi(x)$ 为不超过 $x$ 的素数个数，则当 $x \to \infty$ 时有渐近关系
+$$\pi(x) \sim \frac{x}{\ln x}$$
+即不超过 $x$ 的素数密度约为 $1 / \ln x$。
+
+本程序通过批量生成指定位数的素数，从以下三个维度进行统计可视化，以直观理解上述定理所揭示的分布规律：(1) 分布直方图——将所生成的全部素数按其数值范围等距划分为若干区间，统计落入各区间的素数频数，用以检验素数在给定数值空间中的分布均匀性；(2) 间距散点图——将素数按升序排列后计算相邻素数之差（gap），以散点图展示各间隙的大小波动；(3) $\pi(x)$ 对比曲线——横轴为生成的素数值，纵轴分别为实际累计计数与 $x / \ln x$ 理论预测值，采用双纵轴设计将二者同时呈现。
+
+% ============================================================
+%  第 3 章  系统设计与实现
+% ============================================================
+\section{系统设计与实现}
+
+\subsection{整体架构}
+
+本系统采用前后端分离的 Web 架构。后端以 FastAPI 框架构建 RESTful API 服务，前端以原生 HTML、CSS 与 JavaScript 实现单页应用界面。核心密码学算法封装于独立的 \lstinline|core/| Python 包中，该包不依赖任何 Web 框架，可脱离服务独立运行，亦可在其他项目中直接引用。
+
+系统整体划分为以下三个层次。接口层为运行于浏览器中的单页应用，通过四个功能标签页组织交互界面，使用 Fetch API 与后端异步通信，以 Chart.js（通过 CDN 引入）渲染统计图表。服务层为 FastAPI 应用，基于 Pydantic 模型对所有请求参数实施严格的范围校验，向外暴露四个 RESTful 端点，并利用中间件为静态资源设置禁用缓存的响应头以便于开发调试。核心层包含五个功能模块：\lstinline|utils.py| 负责前 10000 个素数的预生成与 Jacobi 符号计算，\lstinline|primality.py| 提供三种素性检验算法的统一调用接口，\lstinline|prime_gen.py| 实现大素数的生成与批量生成，\lstinline|factor.py| 集成了试除、Pollard's Rho 与 Pollard's p-1 三种分解算法并支持组合调度，\lstinline|rsa_keygen.py| 基于生成的大素数实现 RSA 密钥对的生成，作为扩展功能模块保留。
+
+\subsection{项目文件结构}
+
+\begin{minted}{text}
+crypto/
+├── server.py              # FastAPI 入口，定义 API 端点，挂载静态文件
+├── requirements.txt       # Python 依赖声明
+├── core/                  # 核心密码学算法库（与 Web 层解耦）
+│   ├── utils.py           # 素数表生成、Jacobi 符号
+│   ├── primality.py       # Miller-Rabin / Fermat / Solovay-Strassen
+│   ├── prime_gen.py       # 大素数生成与批量生成
+│   ├── factor.py          # 试除 / Pollard's Rho / Pollard's p-1
+│   └── rsa_keygen.py      # RSA 密钥生成（扩展模块）
+├── static/                # 前端静态资源
+│   ├── index.html         # 单页应用骨架
+│   ├── css/style.css      # 浅色主题样式表
+│   └── js/app.js          # Tab 切换、API 调用、图表渲染
+└── tests/                 # 单元测试（pytest）
+\end{minted}
+
+\subsection{后端 API 接口设计}
+
+本系统对外暴露四个 POST 端点，全部以 JSON 格式交换数据。请求参数由 Pydantic 模型进行类型与范围校验，响应模型明确定义各字段的类型与含义。
+
+\begin{table}[h]
+    \centering
+    \caption{API 端点一览}
+    \label{tab:api}
+    \begin{tabular}{llp{5.5cm}}
+        \toprule
+        方法 & 路径 & 功能 \\
+        \midrule
+        POST & \lstinline|/api/prime/generate| & 大素数生成 \\
+        POST & \lstinline|/api/prime/test|     & 素性综合检验 \\
+        POST & \lstinline|/api/factor|         & 大数分解 \\
+        POST & \lstinline|/api/stats|          & 批量统计与数据 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\lstinline|POST /api/prime/generate| 接口接收三个参数：\lstinline|bits|（二进制位数，合法范围 $8 \sim 4096$）、\lstinline|rounds|（Miller-Rabin 检验轮数，$5 \sim 200$）以及 \lstinline|count|（生成数量，$1 \sim 500$）。响应中包含 \lstinline|primes| 列表——每个元素记录该素数的十进制表示、十进制位数、二进制位数以及十六进制表示——以及总耗时 \lstinline|elapsed_ms|（毫秒）。
+
+\lstinline|POST /api/prime/test| 接口接收待检验的十进制数字字符串 \lstinline|n| 与检验轮数 \lstinline|rounds|。后端依次调用 Miller-Rabin、Fermat 与 Solovay-Strassen 三种检验算法，返回各算法的布尔判定值与计算耗时（毫秒），以及综合判定字符串 \lstinline|verdict|（取值为 ``素数''、``合数'' 或 ``可能素数''）。
+
+\lstinline|POST /api/factor| 接口除待分解数 \lstinline|n| 外，另接收 \lstinline|timeout_s|（超时秒数，$1 \sim 300$）与 \lstinline|method|（算法选择，取值为 \lstinline|"auto"|、\lstinline|"trial"|、\lstinline|"rho"| 或 \lstinline|"p-1"|）。响应中包含因子列表（每个因子含十进制值与比特位数）、布尔标识 \lstinline|complete| 以及逐阶段的运行日志 \lstinline|log|。
+
+\lstinline|POST /api/stats| 接口接收 \lstinline|bits|（$8 \sim 128$）与 \lstinline|count|（$10 \sim 500$），批量生成素数后计算平均间距、最大间距、密度等统计量，返回原始素数列表及各项统计指标供前端图表使用。
+
+\subsection{前端界面实现}
+
+前端以单页应用形式组织，页面顶部为四个标签页的导航栏，点击标签时通过 JavaScript 切换各功能面板的显示状态，无需整页刷新。
+
+界面采用现代浅色主题设计，配色通过 CSS 自定义属性统一管理：页面底色为浅灰（\lstinline|#f5f6fa|），卡片背景为白色（\lstinline|#ffffff|），交互元素的强调色为靛蓝色（\lstinline|#6366f1|）。所有输入控件（文本框、数字调节器、下拉选择框）采用统一的圆角边框与聚焦光晕样式；下拉选择框以 SVG 内联图像替代浏览器默认的箭头图标，与整体视觉风格保持一致。数字内容以等宽字体（Consolas）呈现，界面文本使用系统原生字体栈。
+
+素数生成页面提供位数、检验轮数与生成数量三个数值参数输入。点击生成按钮后，前端向后端发起异步请求，并将返回的素数列表以表格形式展示——每行包含序号、十进制素数（每十位以空格分组）、十进制位数、二进制位数以及行末的独立复制按钮。支持将当前表格中的所有素数导出为 CSV 格式文件，文件以 UTF-8 BOM 编码保存，可直接被 Microsoft Excel 打开。素性检验页面以文本域接收待检验的大整数，以数字调节器设置检验轮数，并提供从素数生成页面导入最近生成素数的快捷按钮。检验结果以三行表格分别展示三种算法的判定结论（以不同颜色区分素数/合数）以及各自的执行耗时；表格下方显示综合判定横幅。大数分解页面除待分解数的文本域和超时设置外，另提供算法选择下拉框，允许用户指定使用自动组合、仅试除、仅 Pollard's Rho 或仅 Pollard's p-1 模式。分解结果以因子列表呈现，并通过可折叠区域展示运行日志详情。统计可视化页面在获取后端返回的批量数据后，以统计摘要卡片展示关键指标（生成数量、平均间距、最大间距、数值跨度、耗时），并在下方渲染三个 Chart.js 图表。
+
+\subsection{核心代码分析}
+
+本节选取算法库中最具代表性的核心函数，结合原始代码进行分析。
+
+\subsubsection{Eratosthenes 筛法与试除预筛}
+
+试除预筛是所有素性检验与分解算法的前置环节。本程序在模块加载时即使用 Eratosthenes 筛法一次性生成前 10000 个素数，存储于全局列表 \lstinline|SMALL_PRIMES| 中，并同步维护集合 \lstinline|_SMALL_PRIME_SET| 以支持 $O(1)$ 成员查询。函数 \lstinline|trial_division_small(n)| 遍历表中不超过 $\sqrt{n}$ 的素数进行试除——若 $n$ 可被任一素数整除，则 $n$ 为合数（或 $n$ 本身即为该素数）。这一轻量级步骤能够在进入计算量较大的概率检验之前淘汰绝大多数候选合数。
+
+\begin{minted}{python}
+def _sieve(limit: int) -> List[int]:
+    """Eratosthenes 筛法生成素数表。"""
+    is_prime = [True] * (limit + 1)
+    is_prime[0] = is_prime[1] = False
+    for i in range(2, int(limit ** 0.5) + 1):
+        if is_prime[i]:
+            step = i
+            start = i * i
+            is_prime[start:limit + 1:step] = [False] * ((limit - start) // step + 1)
+    return [i for i, p in enumerate(is_prime) if p]
+
+
+# 前 10000 个素数（最大值约 104729）
+SMALL_PRIMES: List[int] = _sieve(105000)[:10000]
+_SMALL_PRIME_SET = set(SMALL_PRIMES)
+_MAX_SMALL_PRIME = SMALL_PRIMES[-1]
+
+
+def trial_division_small(n: int) -> bool:
+    """用前 10000 个素数试除。若 n 可被任一素数整除则返回 True。"""
+    if n < 2:
+        return True
+    limit = int(math.isqrt(n))
+    for p in SMALL_PRIMES:
+        if p > limit:
+            break
+        if n % p == 0:
+            return True
+    return False
+\end{minted}
+
+\subsubsection{Miller-Rabin 检验}
+
+函数 \lstinline|miller_rabin(n, rounds)| 首先处理 $n < 2$、$n = 2$、偶数、$n < 10$ 等平凡情形，随后调用 \lstinline|trial_division_small| 完成试除预筛。对通过预筛的候选数，将 $n-1$ 分解为 $d \cdot 2^s$ 后进入 $k$ 轮随机基检验。每轮随机选取基 $a \in [2, n-2]$，由 \lstinline|pow(a, d, n)| 完成首次模幂，在内层循环中反复平方以探测模 $n$ 意义下 $-1$ 的出现。程序利用 Python 的 \lstinline|for-else| 语法：若内层循环被 \lstinline|break| 提前终止（找到了 $-1$），则跳过 \lstinline|else| 分支；若遍历完所有 $s-1$ 轮始终未出现 $-1$，则执行 \lstinline|else| 返回合数。
+
+\begin{minted}{python}
+def miller_rabin(n: int, rounds: int = 40) -> Tuple[bool, float]:
+    if n < 2:
+        return False, 0.0
+    if n == 2:
+        return True, 0.0
+    if n % 2 == 0:
+        return False, 0.0
+    if n < 10:
+        return n in (3, 5, 7), 0.0
+
+    if trial_division_small(n):
+        from core.utils import is_small_prime
+        return is_small_prime(n), 0.0
+
+    d, s = n - 1, 0
+    while d % 2 == 0:
+        d //= 2
+        s += 1
+
+    start = time.perf_counter()
+    for _ in range(rounds):
+        a = random.randrange(2, n - 2)
+        x = pow(a, d, n)
+        if x == 1 or x == n - 1:
+            continue
+        for _ in range(s - 1):
+            x = pow(x, 2, n)
+            if x == n - 1:
+                break
+        else:
+            return False, (time.perf_counter() - start) * 1000
+
+    return True, (time.perf_counter() - start) * 1000
+\end{minted}
+
+\subsubsection{Fermat 检验与 Solovay-Strassen 检验}
+
+Fermat 检验直接验证 $a^{n-1} \equiv 1 \pmod{n}$，实现极为简洁——每轮仅需一次模幂。其理论缺陷在于 Carmichael 数会使其误判，但试除预筛在前置环节有效弥补了这一问题。Solovay-Strassen 检验基于欧拉准则 $a^{(n-1)/2} \equiv \left(\frac{a}{n}\right) \pmod{n}$，其中的 Jacobi 符号由独立的 \lstinline|jacobi_symbol| 函数通过二次互反律计算得到。两种算法在本程序中作为 Miller-Rabin 的交叉验证手段。
+
+\begin{minted}{python}
+def fermat_test(n: int, rounds: int = 40) -> Tuple[bool, float]:
+    if n < 2:
+        return False, 0.0
+    if n == 2:
+        return True, 0.0
+    if n % 2 == 0:
+        return False, 0.0
+    if n < 10:
+        return n in (3, 5, 7), 0.0
+
+    if trial_division_small(n):
+        from core.utils import is_small_prime
+        return is_small_prime(n), 0.0
+
+    start = time.perf_counter()
+    for _ in range(rounds):
+        a = random.randrange(2, n - 2)
+        if pow(a, n - 1, n) != 1:
+            return False, (time.perf_counter() - start) * 1000
+
+    return True, (time.perf_counter() - start) * 1000
+
+
+def solovay_strassen(n: int, rounds: int = 40) -> Tuple[bool, float]:
+    if n < 2:
+        return False, 0.0
+    if n == 2:
+        return True, 0.0
+    if n % 2 == 0:
+        return False, 0.0
+    if n < 10:
+        return n in (3, 5, 7), 0.0
+
+    if trial_division_small(n):
+        from core.utils import is_small_prime
+        return is_small_prime(n), 0.0
+
+    start = time.perf_counter()
+    for _ in range(rounds):
+        a = random.randrange(2, n - 2)
+        jac = jacobi_symbol(a, n)
+        if jac == 0:
+            return False, (time.perf_counter() - start) * 1000
+
+        mod_result = pow(a, (n - 1) // 2, n)
+        expected = jac % n
+        if mod_result != expected:
+            return False, (time.perf_counter() - start) * 1000
+
+    return True, (time.perf_counter() - start) * 1000
+\end{minted}
+
+\subsubsection{Jacobi 符号的计算}
+
+函数 \lstinline|jacobi_symbol(a, n)| 通过二次互反律迭代计算 Jacobi 符号 $\left(\frac{a}{n}\right)$，是 Solovay-Strassen 检验的核心组件。算法以 \lstinline|while| 循环为主体：每步从 $a$ 中提取因子 $2$ 并根据 $n \bmod 8$ 决定符号翻转，随后交换 $a$ 与 $n$ 并在两者均为 $3 \bmod 4$ 时翻转符号，最后对 $a$ 取模 $n$。整个过程仅涉及整数运算，复杂度 $O(\log n)$，无需对 $n$ 进行因子分解。
+
+\begin{minted}{python}
+def jacobi_symbol(a: int, n: int) -> int:
+    if n <= 0 or n % 2 == 0:
+        raise ValueError(
+            "Jacobi symbol denominator must be positive odd integer"
+        )
+
+    a = a % n
+    result = 1
+
+    while a != 0:
+        while a % 2 == 0:
+            a //= 2
+            r = n % 8
+            if r == 3 or r == 5:
+                result = -result
+
+        a, n = n, a
+        if a % 4 == 3 and n % 4 == 3:
+            result = -result
+        a = a % n
+
+    return result if n == 1 else 0
+\end{minted}
+
+\subsubsection{Pollard's Rho 算法}
+
+Pollard's Rho 算法是本程序大数分解模块的核心。函数 \lstinline|pollard_rho(n, timeout_s)| 首先检查 $n$ 是否为偶数或素数等平凡情形，随后进入最多 $5$ 次尝试的主循环——每次使用不同的随机参数 $c$ 与初始值以降低单次失败的概率。迭代函数 $f(x) = (x^2 + c) \bmod n$ 以 \lstinline|lambda| 闭包定义；成对的迭代变量 $x$ 与 $y$ 分别以单步和双步速率推进，实现 Floyd 判圈，空间复杂度 $O(1)$。内层循环每次迭代均检查超时限制；当 $\gcd(|x-y|, n)$ 给出非平凡因子 $d \neq n$ 时，对剩余因子调用 \lstinline|_is_probable_prime| 判断是否需要继续分解。
+
+\begin{minted}{python}
+def pollard_rho(n: int, timeout_s: float = 30.0) -> Tuple[List[int], int, str]:
+    if n % 2 == 0:
+        return [2], n // 2, "n 为偶数，找到因子 2"
+    if _is_probable_prime(n):
+        return [n], 1, f"{n} 本身是（可能）素数"
+
+    start = time.perf_counter()
+
+    for attempt in range(5):
+        if time.perf_counter() - start > timeout_s:
+            return [], n, "Pollard's Rho 超时"
+
+        c = random.randint(1, n - 1)
+        f = lambda x: (pow(x, 2, n) + c) % n
+        x = random.randint(0, n - 1)
+        y = x
+        d = 1
+
+        while d == 1:
+            x = f(x)
+            y = f(f(y))
+            d = math.gcd(abs(x - y), n)
+
+            if time.perf_counter() - start > timeout_s:
+                return [], n, "Pollard's Rho 超时"
+
+        if d != n:
+            factors = [d]
+            remaining = n // d
+            if _is_probable_prime(remaining):
+                factors.append(remaining)
+                return factors, 1, f"Rho 找到因子 {d}，余因子 {remaining} 为素数"
+            return factors, remaining, (
+                f"Rho 找到因子 {d}，余因子 {remaining} 待进一步分解"
+            )
+
+    return [], n, "Pollard's Rho 多次尝试未找到因子"
+\end{minted}
+
+\subsubsection{大素数生成}
+
+函数 \lstinline|generate_random_odd(bits)| 调用 \lstinline|random.getrandbits(bits)| 获取随机整数后，分别将最高位与最低位置 $1$，确保输出为恰好 $k$ 位的奇数。函数 \lstinline|generate_prime(bits, rounds)| 将试除预筛与 Miller-Rabin 串联为完整的生成流程：对每个候选奇数先试除，通过后再送入 MR 检验。未通过则取 $\text{candidate} + 2$ 继续，若超出指定位数范围则重新生成随机候选。设有 100\,000 次尝试的安全上限，防止极端情况下的无限循环。
+
+\begin{minted}{python}
+def generate_random_odd(bits: int) -> int:
+    """生成指定位数的随机奇数。"""
+    n = random.getrandbits(bits)
+    n |= (1 << (bits - 1))   # 最高位置 1，确保恰好 k 位
+    n |= 1                    # 最低位置 1，确保奇数
+    return n
+
+
+def generate_prime(bits: int, rounds: int = 40) -> int:
+    """生成指定位数的（极可能）素数。"""
+    if bits < 2:
+        raise ValueError("bits must be at least 2")
+
+    candidate = generate_random_odd(bits)
+    max_attempts = 100000
+
+    for _ in range(max_attempts):
+        if not trial_division_small(candidate):
+            is_prime, _ = miller_rabin(candidate, rounds)
+            if is_prime:
+                return candidate
+
+        candidate += 2
+        if candidate.bit_length() > bits:
+            candidate = generate_random_odd(bits)
+
+    raise RuntimeError(
+        f"Failed to generate {bits}-bit prime after {max_attempts} attempts"
+    )
+\end{minted}
+
+% ============================================================
+%  第 4 章  实验结果展示
+% ============================================================
+\section{实验结果展示}
+
+\subsection{素数生成功能}
+
+启动程序后默认进入素数生成标签页。设置二进制位数为 1024、Miller-Rabin 检验轮数为 40、数量为 1，点击生成按钮。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{../assets/image-20260628051031799.png}
+    \caption{素数生成页面——生成单个 1024 位素数的结果}
+    \label{fig:gen-1024}
+\end{figure}
+
+程序生成了一个 1024 位的十进制大素数（约 309 个十进制位）。结果表格以每十位空格分组的形式展示了该素数的完整十进制表示，同时给出了十进制位数（309 位）与二进制位数（1024 位）。点击该行末端的复制按钮，该素数的十进制表示被复制到系统剪贴板。
+
+将数量参数设为 5，测试批量生成功能。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{../assets/image-20260628051314813.png}
+    \caption{批量生成 5 个 512 位素数的结果表格}
+    \label{fig:gen-batch}
+\end{figure}
+
+五次生成得到的素数各不相同，验证了随机生成策略的有效性。表格可垂直滚动浏览，点击导出 CSV 按钮可将全部素数保存为逗号分隔的文本文件，文件以 UTF-8 BOM 编码，可在 Microsoft Excel 中直接打开。
+
+\subsection{素性检验功能}
+
+切换至素性检验标签页。将上一节生成的素数通过导入按钮填入输入框，保持 40 轮检验设置，执行检验。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{../assets/image-20260628051253532.png}
+    \caption{素性检验页面——三种算法一致判定为素数}
+    \label{fig:test-prime}
+\end{figure}
+
+Miller-Rabin、Fermat、Solovay-Strassen 三种算法均给出素数判定，交叉验证结果一致。各算法的耗时均在毫秒量级；由于 Miller-Rabin 需要对 40 个随机基逐一执行模幂运算，其耗时略长于仅需一次模幂的 Fermat 检验。
+
+以已知合数作为输入进行对照检验。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{../assets/image-20260628051425591.png}
+    \caption{素性检验页面——三种算法一致判定为合数}
+    \label{fig:test-composite}
+\end{figure}
+
+三种算法均正确判定输入为合数，验证了程序区分素数与非素数的能力。
+
+\subsection{大数分解功能}
+
+切换至大数分解标签页。输入一个大合数，算法栏选择自动组合模式，超时设为 30 秒，执行分解。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{../assets/image-20260628051554268.png}
+    \caption{大数分解页面——自动组合模式下的分解结果及运行日志}
+    \label{fig:factor-auto}
+\end{figure}
+
+程序在毫秒量级内通过试除法找到了全部小因子，并验证各因子之积等于原数，判定为完全分解。展开运行日志折叠区域可查看各算法阶段的执行详情。
+
+分解算法下拉框提供四种模式选项。选择仅 Pollard's Rho 模式，对同一合数再次进行分解。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{../assets/image-20260628051708693.png}
+    \caption{大数分解页面——仅 Pollard's Rho 模式下的分解结果}
+    \label{fig:factor-rho}
+\end{figure}
+
+Rho 算法同样正确找出了全部因子，验证了单算法模式下分解逻辑的正确性。需要注意的是，试除模式仅在待分解数的最小素因子位于前 10000 个素数范围内时有效；对于最小素因子超过约 $10^5$ 的合数，Pollard's Rho 和 p-1 算法方显优势。
+
+\subsection{统计可视化功能}
+
+切换至统计可视化标签页。设置二进制位数为 32、数量为 100，执行统计分析。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{../assets/image-20260628051743912.png}
+    \caption{统计可视化页面——统计摘要卡片与三个图表}
+    \label{fig:stats}
+\end{figure}
+
+统计摘要卡片以千分位格式给出了各项关键指标。平均间距约 2000 万量级，与理论值 $\ln(2^{32}) \approx 22.2$（此为指数间距的期望，换算为数值间距约 $2^{32} / (2^{32} / 22.2) \approx 2 \times 10^7$）相符。图一（分布直方图）将 100 个 32 位素数按数值范围等距划分为 20 个区间，各区间的频数均集中在 4 至 6 之间，表明素数在 32 位数值空间中的分布较为均匀，横轴标签以科学记数法标注区间下界。图二（间距散点图）以红色虚线标记平均间距位置，散点围绕该线上下波动，个别显著偏离的点对应较大的素数间隙。图三（素数定理对比曲线）采用双纵轴设计：左轴对应实际 $\pi(x)$ 计数（从 1 增长至 100），右轴对应 $x / \ln x$ 理论预测值（对 32 位数值而言约在 $9 \times 10^7$ 量级，代表不超过该值的全体素数个数估计）。若使用单一纵轴，理论值的量级会将实际值的曲线压缩至近乎不可见的水平位置；双轴分别缩放使得两条曲线的独立变化趋势清晰可辨。
+
+% ============================================================
+%  第 5 章  总结
+% ============================================================
+\section{总结}
+
+\subsection{完成功能}
+
+\begin{table}[h]
+    \centering
+    \caption{功能完成情况}
+    \label{tab:features}
+    \begin{tabular}{p{4cm}p{9cm}}
+        \toprule
+        功能 & 说明 \\
+        \midrule
+        大素数生成 & 随机候选 $+$ 试除预筛 $+$ Miller-Rabin 40 轮确认，误判率 $< 10^{-24}$ \\
+        三种素性检验对比 & Miller-Rabin、Fermat、Solovay-Strassen，结果以表格呈现 \\
+        大数分解 & 试除、Pollard's Rho、Pollard's p-1，四种算法模式可选 \\
+        统计可视化 & 分布直方图、间距散点图、$\pi(x)$ 对比曲线 \\
+        CSV 导出 & 素数数据以 UTF-8 BOM 编码的 CSV 格式保存 \\
+        单元测试 & 25 个用例覆盖全部算法模块 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{待改进的问题}
+
+\begin{enumerate}[label=\arabic*)]
+    \item \textbf{确定性素性证明的缺失。} 当前实现的三种素性检验均属概率算法。尽管 Miller-Rabin 在 40 轮检验下的误判率已低至 $10^{-24}$ 量级，在工程意义上足够可靠，但从数学严格性的角度出发，它并不构成判定 $n$ 确为素数的证明。可考虑引入 AKS（Agrawal-Kayal-Saxena）确定性多项式时间算法，或 ECPP（椭圆曲线素性证明）算法，为较大范围内的整数提供可验证的素数证书。
+
+    \item \textbf{大数分解算法的局限性。} 当前所实现的分解技术对于最小素因子较小或 $p-1$ 较为光滑的合数有效，但面对 RSA 级别的安全模数（如 617 位十进制数）完全无能为力。提升分解能力的可行方向包括：引入椭圆曲线分解法，利用不同椭圆曲线的群阶随机性绕过 Pollard's p-1 的光滑性依赖；或实现多重多项式二次筛法，将可处理范围扩展至 60--100 位十进制数。上述高级算法的实现复杂度较高，适合作为后续研究课题。
+
+    \item \textbf{大数运算的性能瓶颈。} Python 内建整数类型虽在功能上完备且无精度上限，但纯 Python 实现的模幂运算在超大整数（如十万位以上）场景下，其性能与 C 语言实现的 GMP 库存在数量级差距。若未来需要频繁处理极高精度的整数，可考虑通过 \lstinline|gmpy2| 调用 GMP 底层原语，或使用 Cython 对计算密集的关键路径实施编译优化。
+\end{enumerate}
+
+\subsection{小结}
+
+本实验围绕素数研究这一主题，设计并实现了一个集大素数生成、多算法素性检验对比、大数分解以及统计可视化于一体的 Web 应用。核心密码学算法模块以独立的 Python 包形式组织，与 Web 服务层完全解耦，既可通过 FastAPI 接口对外提供功能，也可脱离服务独立运行或被其他项目引用，兼顾了代码的可测试性与可复用性。
+
+通过本次实验，对概率素性检验算法的数学原理及其误差界分析有了深入理解，掌握了 Pollard's Rho 算法的生日悖论思想与 Floyd 空间优化技巧，通过统计图表直观验证了素数定理所描述的渐近分布规律。同时，从桌面 GUI 到 Web 架构的技术栈迁移过程，为前后端分离的软件工程实践提供了完整的开发经验。
+
+\end{document}
