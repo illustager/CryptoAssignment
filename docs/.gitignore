@@ -4,5 +4,6 @@
 *.out
 *.toc
 *.pdf
+*.fdb_latexmk
 *.synctex.gz
 _minted*/
